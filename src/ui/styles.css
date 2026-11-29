@@ -1454,3 +1454,109 @@ button {
     max-height: 160px;
   }
 }
+
+/* ───────────── 애니메이션 ───────────── */
+
+.bet-chip {
+  animation: slide-in 0.3s ease-out both;
+}
+
+@keyframes slide-in {
+  from {
+    left: var(--x1);
+    top: var(--y1);
+    opacity: 0;
+  }
+  to {
+    left: var(--x2);
+    top: var(--y2);
+    opacity: 1;
+  }
+}
+
+.flight {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  z-index: 8;
+  pointer-events: none;
+  left: var(--x1);
+  top: var(--y1);
+  animation: fly 0.6s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+.flight .chip-icon {
+  width: 2cqw;
+  height: 2cqw;
+  margin-left: -1.1cqw;
+  box-shadow: 0 0.2cqw 0.4cqw #0008;
+}
+
+@keyframes fly {
+  0% {
+    left: var(--x1);
+    top: var(--y1);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: var(--x2);
+    top: var(--y2);
+    opacity: 0;
+  }
+}
+
+.flip-in {
+  animation: flip 0.45s ease-out both;
+}
+
+@keyframes flip {
+  from {
+    transform: rotateY(90deg);
+  }
+}
+
+.hero-cards-row .card.deal-in:nth-child(1) {
+  animation-name: deal-hero-1;
+}
+
+.hero-cards-row .card.deal-in:nth-child(2) {
+  animation-name: deal-hero-2;
+}
+
+@keyframes deal-hero-1 {
+  from {
+    transform: translate(4cqw, -30cqw) rotate(-40deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes deal-hero-2 {
+  from {
+    transform: translate(2cqw, -30cqw) rotate(40deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(5deg) translateY(0.3cqw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-in,
+  .flip-in,
+  .bet-chip,
+  .flight,
+  .winner-tag,
+  .acting-ring {
+    animation: none !important;
+  }
+
+  .flight {
+    display: none;
+  }
+}

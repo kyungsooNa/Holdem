@@ -14,6 +14,7 @@ import { Stars } from './Stars';
 import { useAnalysis } from './useAnalysis';
 import { ReviewModal } from './ReviewModal';
 import type { HandRecord } from '../analysis/review';
+import { isMuted, setMuted, sfx, unlockAudio } from './sound';
 
 const SMALL_BLIND = 10_000_000;
 const BIG_BLIND = 20_000_000;
@@ -49,6 +50,16 @@ const LAYOUTS: Record<number, Pos[]> = {
   7: [P.hero, P.bl, P.l, P.tl, P.tr, P.r, P.br],
 };
 const CENTER = { x: 50, y: 46 };
+const POT_POS = { x: 50, y: 28 };
+
+interface Flight {
+  id: number;
+  from: Pos;
+  to: Pos;
+  amount: number;
+  delay: number;
+}
+let flightSeq = 0;
 const toward = (p: Pos, t: number): Pos => ({ x: p.x + (CENTER.x - p.x) * t, y: p.y + (CENTER.y - p.y) * t });
 
 function createGame(count: number) {
@@ -74,6 +85,8 @@ export function App() {
   const [speed, setSpeed] = useState<Speed>('보통');
   const [modal, setModal] = useState<'options' | 'help' | 'grades' | 'review' | null>(null);
   const [records, setRecords] = useState<HandRecord[]>([]);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [muted, setMutedState] = useState(isMuted());
   const [started, setStarted] = useState(false);
 
   const hero = game.players[HERO];
@@ -93,7 +106,32 @@ export function App() {
   const act = useCallback((a: Action) => {
     const g = gameRef.current;
     if (!g.handInProgress) return;
+    const prevStreet = g.street;
     g.act(a);
+
+    // 칩 애니메이션: 스트리트가 끝나면 베팅 칩이 팟으로, 핸드가 끝나면 팟이 승자에게
+    const lay = LAYOUTS[g.players.length];
+    const newFlights: Flight[] = [];
+    if (g.street !== prevStreet || !g.handInProgress) {
+      const bets = new Map<number, number>();
+      // 스트리트가 넘어가며 streetBet 이 0 으로 초기화되므로 기록에서 이번 스트리트 베팅액을 복원
+      for (const h of g.history) if (h.street === prevStreet) bets.set(h.seat, h.streetBetAfter);
+      if (prevStreet === 'preflop') {
+        for (const sb of [g.sbSeat, g.bbSeat]) if (!bets.has(sb)) bets.set(sb, Math.min(g.players[sb].totalBet, sb === g.bbSeat ? BIG_BLIND : SMALL_BLIND));
+      }
+      for (const [s, amt] of bets)
+        if (amt > 0) newFlights.push({ id: ++flightSeq, from: toward(lay[s], 0.42), to: POT_POS, amount: amt, delay: 0 });
+    }
+    if (!g.handInProgress && g.result) {
+      const won = new Map<number, number>();
+      for (const pot of g.result.pots) for (const [id, amt] of Object.entries(pot.shares)) won.set(Number(id), (won.get(Number(id)) ?? 0) + amt);
+      for (const [s, amt] of won) newFlights.push({ id: ++flightSeq, from: POT_POS, to: lay[s], amount: amt, delay: 0.55 });
+    }
+    if (newFlights.length) {
+      setFlights((f) => [...f, ...newFlights]);
+      const ids = new Set(newFlights.map((f) => f.id));
+      setTimeout(() => setFlights((f) => f.filter((x) => !ids.has(x.id))), 1400);
+    }
     if (!g.handInProgress && g.result && g.players[HERO].inHand) {
       const rec: HandRecord = {
         handNumber: g.handNumber,
@@ -154,6 +192,28 @@ export function App() {
     const t = setTimeout(() => act(decideBotAction(g, style)), SPEEDS[speed]);
     return () => clearTimeout(t);
   }, [started, game, game.handNumber, game.log.length, game.toAct, game.handInProgress, reservation, speed, hero.stack, act, startNext]);
+
+  // 효과음: 게임 상태 변화 감지
+  const soundPrev = useRef({ hand: 0, hist: 0, board: 0, toAct: -1, result: false });
+  useEffect(() => {
+    const g = gameRef.current;
+    const prev = soundPrev.current;
+    if (g.handNumber !== prev.hand && g.handInProgress) sfx.card(4);
+    else if (g.history.length > prev.hist) {
+      const last = g.history[g.history.length - 1];
+      if (last.kind === 'fold') sfx.fold();
+      else if (last.kind === 'check') sfx.check();
+      else if (last.allIn && last.kind !== 'call') sfx.allin();
+      else sfx.chip(last.kind === 'call' ? 3 : 5);
+    }
+    if (g.board.length > prev.board && g.handNumber === prev.hand) setTimeout(() => sfx.card(g.board.length - prev.board), 350);
+    if (g.toAct === HERO && prev.toAct !== HERO) setTimeout(() => sfx.turn(), 200);
+    if (g.result && !prev.result && g.handNumber === prev.hand) {
+      const heroWon = g.result.pots.some((pot) => pot.winners.includes(HERO));
+      setTimeout(() => (heroWon ? sfx.win() : sfx.chip(6)), 600);
+    }
+    soundPrev.current = { hand: g.handNumber, hist: g.history.length, board: g.board.length, toAct: g.toAct, result: !!g.result };
+  });
 
   // 단축키: A = 분석 패널
   useEffect(() => {
@@ -236,13 +296,34 @@ export function App() {
             <Seat key={p.id} game={game} player={p} pos={layout[i]} isHero={i === HERO} revealed={revealedAll} />
           ))}
           {game.handInProgress &&
-            game.players.map((p, i) => <BetChip key={p.id} amount={p.streetBet} pos={toward(layout[i], 0.42)} />)}
+            game.players.map((p, i) => (
+              <BetChip key={`${p.id}-${p.streetBet}`} amount={p.streetBet} pos={toward(layout[i], 0.42)} from={layout[i]} />
+            ))}
+          {flights.map((f) => (
+            <div
+              key={f.id}
+              className="flight"
+              style={
+                {
+                  '--x1': `${f.from.x}%`,
+                  '--y1': `${f.from.y}%`,
+                  '--x2': `${f.to.x}%`,
+                  '--y2': `${f.to.y}%`,
+                  animationDelay: `${f.delay}s`,
+                } as React.CSSProperties
+              }
+            >
+              <span className="chip-icon" />
+              <span className="chip-icon" />
+              <span className="chip-icon" />
+            </div>
+          ))}
 
           {hero.inHand && hero.hole.length === 2 && (
             <div className={`hero-cards ${hero.folded ? 'folded' : ''}`}>
               <div className="hero-cards-row">
-                {hero.hole.map((c) => (
-                  <CardView key={c} card={c} size="lg" />
+                {hero.hole.map((c, i) => (
+                  <CardView key={`${game.handNumber}-${c}`} card={c} size="lg" className="deal-in" delay={0.15 + i * 0.25} />
                 ))}
               </div>
               <div className="hero-hand">
@@ -265,7 +346,13 @@ export function App() {
               <div className="overlay-box">
                 <h2>홀덤</h2>
                 <p>봇 {count - 1}명과 노리밋 텍사스 홀덤 · 시작 칩 {formatChips(START_STACK)}</p>
-                <button className="primary" onClick={() => setStarted(true)}>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    unlockAudio();
+                    setStarted(true);
+                  }}
+                >
                   게임 시작
                 </button>
               </div>
@@ -293,6 +380,16 @@ export function App() {
           <button onClick={() => setModal('help')}>? 게임방법</button>
           <button onClick={() => setModal('grades')}>★ 포켓 등급</button>
           <button onClick={() => setModal('review')}>📜 복기 (H)</button>
+          <button
+            onClick={() => {
+              unlockAudio();
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+            title="효과음"
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
           <button onClick={() => setPanelOpen((v) => !v)}>📊 분석 {panelOpen ? '끄기' : '켜기'} (A)</button>
           <span className="spacer" />
           <span className="hand-no">#{game.handNumber}</span>

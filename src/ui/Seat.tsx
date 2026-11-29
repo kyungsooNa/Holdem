@@ -36,7 +36,14 @@ export function Seat({ game, player: p, pos, isHero, revealed }: Props) {
       {showCards && !p.folded && p.hole.length > 0 && !isHero && (
         <div className="seat-cards">
           {p.hole.map((c, i) => (
-            <CardView key={i} card={c} hidden={!revealed} size="sm" />
+            <CardView
+              key={`${game.handNumber}-${i}-${revealed}`}
+              card={c}
+              hidden={!revealed}
+              size="sm"
+              className={revealed ? 'flip-in' : 'deal-in'}
+              delay={revealed ? 0 : (p.id * 0.06 + i * 0.25) % 0.9}
+            />
           ))}
         </div>
       )}
@@ -62,10 +69,22 @@ export function Seat({ game, player: p, pos, isHero, revealed }: Props) {
 }
 
 /** 좌석 앞 베팅 칩 */
-export function BetChip({ amount, pos }: { amount: number; pos: Pos }) {
+export function BetChip({ amount, pos, from }: { amount: number; pos: Pos; from: Pos }) {
   if (amount <= 0) return null;
   return (
-    <div className="bet-chip" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
+    <div
+      className="bet-chip"
+      style={
+        {
+          left: `${pos.x}%`,
+          top: `${pos.y}%`,
+          '--x1': `${from.x}%`,
+          '--y1': `${from.y}%`,
+          '--x2': `${pos.x}%`,
+          '--y2': `${pos.y}%`,
+        } as React.CSSProperties
+      }
+    >
       <span className="chip-icon" />
       {formatChips(amount)}
     </div>
