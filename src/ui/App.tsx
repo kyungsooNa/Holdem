@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BotStyle, decideBotAction } from '../bot/bot';
 import { describeHand, evaluate } from '../engine/evaluator';
+import { handClass } from '../engine/cards';
 import { Action, HoldemGame } from '../engine/game';
+import { gradeLabel, pocketStars, topPercent } from '../engine/pocketGrade';
 import { ActionPanel, Reservation } from './ActionPanel';
 import { AnalysisPanel } from './AnalysisPanel';
 import { CardView } from './CardView';
 import { formatChips, pct } from './format';
+import { GradeTable } from './GradeTable';
 import { BetChip, Pos, Seat } from './Seat';
+import { Stars } from './Stars';
 import { useAnalysis } from './useAnalysis';
 
 const SMALL_BLIND = 10_000_000;
@@ -66,7 +70,7 @@ export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [reservation, setReservation] = useState<Reservation>(null);
   const [speed, setSpeed] = useState<Speed>('보통');
-  const [modal, setModal] = useState<'options' | 'help' | null>(null);
+  const [modal, setModal] = useState<'options' | 'help' | 'grades' | null>(null);
   const [started, setStarted] = useState(false);
 
   const hero = game.players[HERO];
@@ -139,6 +143,13 @@ export function App() {
   const layout = LAYOUTS[game.players.length];
   const revealedAll = !!game.result?.showdown;
   const heroDesc = hero.hole.length === 2 ? describeHand(evaluate([...hero.hole, ...game.board])) : '';
+  const pocket =
+    hero.inHand && hero.hole.length === 2
+      ? (() => {
+          const stars = pocketStars(hero.hole[0], hero.hole[1]);
+          return { stars, label: gradeLabel(handClass(hero.hole[0], hero.hole[1])), top: topPercent(stars) };
+        })()
+      : null;
   const heroBusted = !game.handInProgress && hero.stack === 0 && started;
 
   const analysisMsg = useMemo(() => {
@@ -155,6 +166,8 @@ export function App() {
         open={panelOpen}
         onToggle={() => setPanelOpen((v) => !v)}
         message={analysisMsg}
+        pocket={pocket}
+        onShowGrades={() => setModal('grades')}
       />
       <main className="stage-wrap">
         <div className="stage">
@@ -171,7 +184,7 @@ export function App() {
           {(game.handInProgress || game.result) && (
             <div className="pot">
               <span className="chip-icon pot-icon">POT</span>
-              {formatChips(game.handInProgress ? game.collectedPot : game.result!.pots.reduce((s, p) => s + p.amount, 0))}
+              {formatChips(game.handInProgress ? game.totalPot : game.result!.pots.reduce((s, p) => s + p.amount, 0))}
             </div>
           )}
 
@@ -198,6 +211,12 @@ export function App() {
                 {heroDesc}
                 {heroActive && result && panelOpen && <span className="hero-eq">승률 {pct(result.win, 0)}</span>}
               </div>
+              {pocket && (
+                <button className="hero-grade" onClick={() => setModal('grades')} title="포켓 등급표 보기">
+                  <Stars value={pocket.stars} />
+                  <span className="grade-q">?</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -234,6 +253,7 @@ export function App() {
         <nav className="bottom-bar">
           <button onClick={() => setModal('options')}>⚙ 옵션</button>
           <button onClick={() => setModal('help')}>? 게임방법</button>
+          <button onClick={() => setModal('grades')}>★ 포켓 등급</button>
           <button onClick={() => setPanelOpen((v) => !v)}>📊 분석 {panelOpen ? '끄기' : '켜기'} (A)</button>
           <span className="spacer" />
           <span className="hand-no">#{game.handNumber}</span>
@@ -244,7 +264,12 @@ export function App() {
       {modal && (
         <div className="overlay modal-bg" onClick={() => setModal(null)}>
           <div className="overlay-box modal" onClick={(e) => e.stopPropagation()}>
-            {modal === 'options' ? (
+            {modal === 'grades' ? (
+              <>
+                <h2>홀덤 포켓 등급</h2>
+                <GradeTable current={pocket?.label} currentStars={pocket?.stars} />
+              </>
+            ) : modal === 'options' ? (
               <>
                 <h2>옵션</h2>
                 <label>

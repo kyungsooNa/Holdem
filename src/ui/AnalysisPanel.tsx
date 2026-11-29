@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { AnalysisResult, CategoryStat } from '../analysis/equity';
 import { CardChip } from './CardView';
 import { pct } from './format';
+import { Stars } from './Stars';
 
 interface Props {
   result: AnalysisResult | null;
@@ -9,6 +10,8 @@ interface Props {
   open: boolean;
   onToggle: () => void;
   message?: string;
+  pocket: { stars: number; label: string; top: number } | null;
+  onShowGrades: () => void;
 }
 
 function CategoryList({ groups, empty }: { groups: CategoryStat[]; empty: string }) {
@@ -41,7 +44,7 @@ function CategoryList({ groups, empty }: { groups: CategoryStat[]; empty: string
   );
 }
 
-export function AnalysisPanel({ result, loading, open, onToggle, message }: Props) {
+export function AnalysisPanel({ result, loading, open, onToggle, message, pocket, onShowGrades }: Props) {
   return (
     <aside className={`analysis ${open ? 'open' : 'closed'}`}>
       <div className="ap-header">
@@ -75,6 +78,17 @@ export function AnalysisPanel({ result, loading, open, onToggle, message }: Prop
                   <span className="l">패 {pct(result.lose)}</span>
                 </div>
               </section>
+
+              {pocket && (
+                <section>
+                  <h4>포켓 등급</h4>
+                  <button className="ap-grade" onClick={onShowGrades} title="등급표 보기">
+                    <b>{pocket.label}</b>
+                    <Stars value={pocket.stars} />
+                    <span className="ap-sub">{pocket.stars > 1 ? `상위 ${pct(pocket.top, 0)}` : '하위 등급'} ▸</span>
+                  </button>
+                </section>
+              )}
 
               {result.outs && (
                 <section>

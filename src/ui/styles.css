@@ -1035,3 +1035,113 @@ button {
     flex-wrap: wrap;
   }
 }
+
+/* ───────────── 포켓 등급 ───────────── */
+
+.stars {
+  display: inline-flex;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.star {
+  position: relative;
+  color: #3e3532;
+}
+
+.star-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  color: #f2c14e;
+  text-shadow: 0 0 4px rgba(242, 193, 78, 0.4);
+}
+
+.hero-grade {
+  margin-top: 0.4cqw;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  background: rgba(0, 0, 0, 0.45);
+  border: 0.1cqw solid #5a4a3a;
+  border-radius: 1cqw;
+  padding: 0.2cqw 0.8cqw;
+  font-size: 1.5cqw;
+}
+
+.grade-q {
+  display: grid;
+  place-items: center;
+  width: 1.6cqw;
+  height: 1.6cqw;
+  border-radius: 50%;
+  background: var(--gold-2);
+  color: #2a1a05;
+  font-size: 1.1cqw;
+  font-weight: 900;
+}
+
+.ap-grade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+}
+
+.ap-grade .stars {
+  font-size: 16px;
+}
+
+.grade-table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.grade-table .muted {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.grade-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.grade-row .stars {
+  font-size: 15px;
+  flex: none;
+  padding-top: 2px;
+}
+
+.grade-row.current {
+  background: rgba(230, 192, 110, 0.12);
+  outline: 1px solid rgba(230, 192, 110, 0.4);
+}
+
+.grade-hands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grade-hands .me {
+  color: #1a1206;
+  background: var(--gold);
+  border-radius: 3px;
+  padding: 0 3px;
+  font-weight: 800;
+}
+
+.modal:has(.grade-table) {
+  max-width: min(94vw, 620px);
+}
