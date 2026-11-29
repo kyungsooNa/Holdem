@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { BotStyle, decideBotAction } from '../bot/bot';
+import { describeHand, evaluate } from '../engine/evaluator';
+import { Action, HoldemGame } from '../engine/game';
+import { ActionPanel, Reservation } from './ActionPanel';
+import { AnalysisPanel } from './AnalysisPanel';
+import { CardView } from './CardView';
+import { formatChips, pct } from './format';
+import { BetChip, Pos, Seat } from './Seat';
+import { useAnalysis } from './useAnalysis';
+
+const SMALL_BLIND = 10_000_000;
+const BIG_BLIND = 20_000_000;
+const START_STACK = 1_000_000_000;
+const HERO = 0;
+
+const BOTS: { name: string; style: BotStyle }[] = [
+  { name: '블러퍼', style: { aggression: 0.85, looseness: 0.6 } },
+  { name: '타이트', style: { aggression: 0.3, looseness: 0.1 } },
+  { name: '콜스테이션', style: { aggression: 0.15, looseness: 0.95 } },
+  { name: '올인러', style: { aggression: 0.95, looseness: 0.4 } },
+  { name: '조용한늑대', style: { aggression: 0.55, looseness: 0.35 } },
+  { name: '포커왕', style: { aggression: 0.6, looseness: 0.5 } },
+];
+
+// 좌석 위치 (스테이지 기준 %)
+const P = {
+  hero: { x: 33, y: 85 },
+  bl: { x: 13, y: 68 },
+  l: { x: 8, y: 37 },
+  tl: { x: 25, y: 13 },
+  tc: { x: 50, y: 9 },
+  tr: { x: 75, y: 13 },
+  r: { x: 92, y: 37 },
+  br: { x: 88, y: 68 },
+};
+const LAYOUTS: Record<number, Pos[]> = {
+  2: [P.hero, P.tc],
+  3: [P.hero, P.tl, P.tr],
+  4: [P.hero, P.l, P.tc, P.r],
+  5: [P.hero, P.bl, P.tl, P.tr, P.r],
+  6: [P.hero, P.bl, P.l, P.tl, P.tr, P.r],
+  7: [P.hero, P.bl, P.l, P.tl, P.tr, P.r, P.br],
+};
+const CENTER = { x: 50, y: 46 };
+const toward = (p: Pos, t: number): Pos => ({ x: p.x + (CENTER.x - p.x) * t, y: p.y + (CENTER.y - p.y) * t });
+
+function createGame(count: number) {
+  return new HoldemGame(
+    [
+      { name: '나', stack: START_STACK, isHuman: true },
+      ...BOTS.slice(0, count - 1).map((b) => ({ name: b.name, stack: START_STACK })),
+    ],
+    { smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND },
+  );
+}
+
+const SPEEDS = { 느림: 1400, 보통: 800, 빠름: 350 } as const;
+type Speed = keyof typeof SPEEDS;
+
+export function App() {
+  const [count, setCount] = useState(6);
+  const gameRef = useRef<HoldemGame>(createGame(6));
+  const game = gameRef.current;
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [reservation, setReservation] = useState<Reservation>(null);
+  const [speed, setSpeed] = useState<Speed>('보통');
+  const [modal, setModal] = useState<'options' | 'help' | null>(null);
+  const [started, setStarted] = useState(false);
+
+  const hero = game.players[HERO];
+  const heroActive = game.handInProgress && hero.inHand && !hero.folded;
+  const opponents = game.live.length - (heroActive ? 1 : 0);
+  const { result, loading } = useAnalysis(heroActive ? hero.hole : null, game.board, opponents, panelOpen);
+
+  const act = useCallback((a: Action) => {
+    if (!gameRef.current.handInProgress) return;
+    gameRef.current.act(a);
+    rerender();
+  }, []);
+
+  const startNext = useCallback(() => {
+    const g = gameRef.current;
+    // 봇이 파산하면 자동 리바이
+    for (const p of g.players) if (!p.isHuman && p.stack === 0) p.stack = START_STACK;
+    if (g.players[HERO].stack === 0) {
+      rerender();
+      return;
+    }
+    g.startHand();
+    setReservation(null);
+    rerender();
+  }, []);
+
+  // 게임 루프: 봇 액션, 예약 액션, 다음 핸드
+  useEffect(() => {
+    if (!started) return;
+    const g = gameRef.current;
+    if (!g.handInProgress) {
+      if (g.players[HERO].stack === 0) return;
+      const t = setTimeout(startNext, g.handNumber === 0 ? 300 : 3500);
+      return () => clearTimeout(t);
+    }
+    const seat = g.toAct;
+    if (seat === HERO) {
+      if (!reservation) return;
+      const legal = g.legalActions(HERO);
+      let a: Action | null = null;
+      if (reservation === 'check' && legal.canCheck) a = { type: 'check' };
+      if (reservation === 'fold') a = legal.canCheck ? { type: 'check' } : { type: 'fold' };
+      if (reservation === 'call') a = legal.canCheck ? { type: 'check' } : { type: 'call' };
+      setReservation(null);
+      if (a) act(a);
+      return;
+    }
+    const style = BOTS[seat - 1]?.style;
+    const t = setTimeout(() => act(decideBotAction(g, style)), SPEEDS[speed]);
+    return () => clearTimeout(t);
+  }, [started, game, game.handNumber, game.log.length, game.toAct, game.handInProgress, reservation, speed, hero.stack, act, startNext]);
+
+  // 단축키: A = 분석 패널
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'a' || e.key === 'A') setPanelOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const restart = (n: number) => {
+    gameRef.current = createGame(n);
+    setCount(n);
+    setReservation(null);
+    setStarted(true);
+    rerender();
+  };
+
+  const layout = LAYOUTS[game.players.length];
+  const revealedAll = !!game.result?.showdown;
+  const heroDesc = hero.hole.length === 2 ? describeHand(evaluate([...hero.hole, ...game.board])) : '';
+  const heroBusted = !game.handInProgress && hero.stack === 0 && started;
+
+  const analysisMsg = useMemo(() => {
+    if (!started) return '게임을 시작하세요';
+    if (hero.folded) return '다이했습니다. 다음 핸드를 기다리는 중';
+    return undefined;
+  }, [started, hero.folded]);
+
+  return (
+    <div className="app">
+      <AnalysisPanel
+        result={result}
+        loading={loading}
+        open={panelOpen}
+        onToggle={() => setPanelOpen((v) => !v)}
+        message={analysisMsg}
+      />
+      <main className="stage-wrap">
+        <div className="stage">
+          <div className="blind-banner">
+            <span className="bb-label">블라인드</span>
+            {formatChips(SMALL_BLIND)}/{formatChips(BIG_BLIND)}
+          </div>
+          <div className="table-rim">
+            <div className="table-felt">
+              <div className="felt-logo">HOLDEM</div>
+            </div>
+          </div>
+
+          {(game.handInProgress || game.result) && (
+            <div className="pot">
+              <span className="chip-icon pot-icon">POT</span>
+              {formatChips(game.handInProgress ? game.collectedPot : game.result!.pots.reduce((s, p) => s + p.amount, 0))}
+            </div>
+          )}
+
+          <div className="board">
+            {game.board.map((c) => (
+              <CardView key={c} card={c} size="lg" className="deal-in" />
+            ))}
+          </div>
+
+          {game.players.map((p, i) => (
+            <Seat key={p.id} game={game} player={p} pos={layout[i]} isHero={i === HERO} revealed={revealedAll} />
+          ))}
+          {game.handInProgress &&
+            game.players.map((p, i) => <BetChip key={p.id} amount={p.streetBet} pos={toward(layout[i], 0.42)} />)}
+
+          {hero.inHand && hero.hole.length === 2 && (
+            <div className={`hero-cards ${hero.folded ? 'folded' : ''}`}>
+              <div className="hero-cards-row">
+                {hero.hole.map((c) => (
+                  <CardView key={c} card={c} size="lg" />
+                ))}
+              </div>
+              <div className="hero-hand">
+                {heroDesc}
+                {heroActive && result && panelOpen && <span className="hero-eq">승률 {pct(result.win, 0)}</span>}
+              </div>
+            </div>
+          )}
+
+          <ActionPanel game={game} heroSeat={HERO} onAction={act} reservation={reservation} onReserve={setReservation} />
+
+          {!started && (
+            <div className="overlay">
+              <div className="overlay-box">
+                <h2>홀덤</h2>
+                <p>봇 {count - 1}명과 노리밋 텍사스 홀덤 · 시작 칩 {formatChips(START_STACK)}</p>
+                <button className="primary" onClick={() => setStarted(true)}>
+                  게임 시작
+                </button>
+              </div>
+            </div>
+          )}
+          {heroBusted && (
+            <div className="overlay">
+              <div className="overlay-box">
+                <h2>칩이 모두 소진되었습니다</h2>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    hero.stack = START_STACK;
+                    startNext();
+                  }}
+                >
+                  리바이 ({formatChips(START_STACK)})
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <nav className="bottom-bar">
+          <button onClick={() => setModal('options')}>⚙ 옵션</button>
+          <button onClick={() => setModal('help')}>? 게임방법</button>
+          <button onClick={() => setPanelOpen((v) => !v)}>📊 분석 {panelOpen ? '끄기' : '켜기'} (A)</button>
+          <span className="spacer" />
+          <span className="hand-no">#{game.handNumber}</span>
+          <button onClick={() => restart(count)}>↻ 새 게임</button>
+        </nav>
+      </main>
+
+      {modal && (
+        <div className="overlay modal-bg" onClick={() => setModal(null)}>
+          <div className="overlay-box modal" onClick={(e) => e.stopPropagation()}>
+            {modal === 'options' ? (
+              <>
+                <h2>옵션</h2>
+                <label>
+                  인원 (나 포함)
+                  <select value={count} onChange={(e) => restart(Number(e.target.value))}>
+                    {[2, 3, 4, 5, 6, 7].map((n) => (
+                      <option key={n} value={n}>
+                        {n}명
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  봇 속도
+                  <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
+                    {Object.keys(SPEEDS).map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="muted">인원을 바꾸면 새 게임이 시작됩니다.</p>
+              </>
+            ) : (
+              <>
+                <h2>게임방법</h2>
+                <table className="help-table">
+                  <tbody>
+                    <tr><td>다이 (.)</td><td>포기</td></tr>
+                    <tr><td>체크 (8) / 콜 (2)</td><td>넘기기 / 앞 베팅 맞추기</td></tr>
+                    <tr><td>삥 (5)</td><td>최소 베팅·레이즈</td></tr>
+                    <tr><td>따당 (7)</td><td>앞 베팅의 2배</td></tr>
+                    <tr><td>쿼터 (4) / 하프 (1)</td><td>콜한 뒤 팟의 1/4, 1/2 만큼 레이즈</td></tr>
+                    <tr><td>올인 (0)</td><td>가진 칩 전부</td></tr>
+                  </tbody>
+                </table>
+                <p>내 차례가 아닐 때 체크·콜·다이를 누르면 <b>예약</b>됩니다.</p>
+                <p>
+                  <b>승률 분석 (A)</b>: 상대가 아무 패나 같은 확률로 들고 있다고 가정해 계산합니다. 상대 1명이고 플랍
+                  이후면 모든 경우를 대입한 정확한 값, 그 외에는 시뮬레이션 값입니다. 족보 줄을 누르면 해당하는 상대 패가
+                  펼쳐집니다.
+                </p>
+              </>
+            )}
+            <button className="primary" onClick={() => setModal(null)}>
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
