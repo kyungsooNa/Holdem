@@ -12,6 +12,8 @@ import { GradeTable } from './GradeTable';
 import { BetChip, Pos, Seat } from './Seat';
 import { Stars } from './Stars';
 import { useAnalysis } from './useAnalysis';
+import { ReviewModal } from './ReviewModal';
+import type { HandRecord } from '../analysis/review';
 
 const SMALL_BLIND = 10_000_000;
 const BIG_BLIND = 20_000_000;
@@ -70,7 +72,8 @@ export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [reservation, setReservation] = useState<Reservation>(null);
   const [speed, setSpeed] = useState<Speed>('보통');
-  const [modal, setModal] = useState<'options' | 'help' | 'grades' | null>(null);
+  const [modal, setModal] = useState<'options' | 'help' | 'grades' | 'review' | null>(null);
+  const [records, setRecords] = useState<HandRecord[]>([]);
   const [started, setStarted] = useState(false);
 
   const hero = game.players[HERO];
@@ -88,8 +91,28 @@ export function App() {
   });
 
   const act = useCallback((a: Action) => {
-    if (!gameRef.current.handInProgress) return;
-    gameRef.current.act(a);
+    const g = gameRef.current;
+    if (!g.handInProgress) return;
+    g.act(a);
+    if (!g.handInProgress && g.result && g.players[HERO].inHand) {
+      const rec: HandRecord = {
+        handNumber: g.handNumber,
+        heroSeat: HERO,
+        bigBlind: g.config.bigBlind,
+        button: g.button,
+        board: [...g.board],
+        players: g.players.map((p, i) => ({
+          id: p.id,
+          name: p.name,
+          hole: [...p.hole],
+          inHand: p.inHand,
+          startStack: g.startStacks[i],
+        })),
+        history: [...g.history],
+        result: g.result,
+      };
+      setRecords((prev) => [rec, ...prev].slice(0, 50));
+    }
     rerender();
   }, []);
 
@@ -136,6 +159,8 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'a' || e.key === 'A') setPanelOpen((v) => !v);
+      if (e.key === 'h' || e.key === 'H') setModal((m) => (m === 'review' ? null : 'review'));
+      if (e.key === 'Escape') setModal(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -143,6 +168,7 @@ export function App() {
 
   const restart = (n: number) => {
     gameRef.current = createGame(n);
+    setRecords([]);
     setCount(n);
     setReservation(null);
     setStarted(true);
@@ -266,6 +292,7 @@ export function App() {
           <button onClick={() => setModal('options')}>⚙ 옵션</button>
           <button onClick={() => setModal('help')}>? 게임방법</button>
           <button onClick={() => setModal('grades')}>★ 포켓 등급</button>
+          <button onClick={() => setModal('review')}>📜 복기 (H)</button>
           <button onClick={() => setPanelOpen((v) => !v)}>📊 분석 {panelOpen ? '끄기' : '켜기'} (A)</button>
           <span className="spacer" />
           <span className="hand-no">#{game.handNumber}</span>
@@ -276,7 +303,12 @@ export function App() {
       {modal && (
         <div className="overlay modal-bg" onClick={() => setModal(null)}>
           <div className="overlay-box modal" onClick={(e) => e.stopPropagation()}>
-            {modal === 'grades' ? (
+            {modal === 'review' ? (
+              <>
+                <h2>핸드 복기</h2>
+                <ReviewModal records={records} />
+              </>
+            ) : modal === 'grades' ? (
               <>
                 <h2>홀덤 포켓 등급</h2>
                 <GradeTable current={pocket?.label} currentStars={pocket?.stars} />

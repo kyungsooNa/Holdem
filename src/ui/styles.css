@@ -1246,3 +1246,211 @@ button {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* ───────────── 복기 ───────────── */
+
+.modal:has(.review) {
+  max-width: min(96vw, 1000px);
+  width: 100%;
+  max-height: 92vh;
+}
+
+.review {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 16px;
+  min-height: 0;
+  max-height: calc(92vh - 140px);
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding-right: 8px;
+}
+
+.review-list button {
+  display: grid;
+  grid-template-columns: 40px auto 1fr;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.review-list button.active {
+  background: var(--panel-2);
+  border-color: var(--gold-2);
+}
+
+.rl-no {
+  color: var(--muted);
+}
+
+.rl-cards {
+  display: flex;
+  gap: 2px;
+}
+
+.rl-net,
+.rd-players .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plus {
+  color: #ffd75a;
+}
+
+.minus {
+  color: #d58a84;
+}
+
+.review-detail {
+  overflow-y: auto;
+  padding-right: 4px;
+  font-size: 14px;
+}
+
+.rd-summary {
+  margin-bottom: 10px;
+}
+
+.v-good {
+  color: var(--win);
+}
+
+.v-bad {
+  color: var(--lose);
+}
+
+.rd-players {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+
+.rd-players td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rd-players td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.rd-players tr.me td {
+  background: rgba(230, 192, 110, 0.08);
+}
+
+.rd-d {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font-size: 10px;
+  font-weight: 900;
+  margin-left: 4px;
+}
+
+.rd-players .card-chip,
+.rl-cards .card-chip,
+.rd-board .card-chip {
+  margin-right: 2px;
+}
+
+.rd-street h4 {
+  margin: 14px 0 6px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--gold);
+}
+
+.rd-street ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rd-street li {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.rd-street li.hero {
+  background: var(--panel-2);
+  border-left: 3px solid var(--muted);
+}
+
+.rd-street li.v-good {
+  border-left-color: var(--win);
+}
+
+.rd-street li.v-bad {
+  border-left-color: var(--lose);
+}
+
+.rd-street li.v-neutral {
+  border-left-color: var(--tie);
+}
+
+.rd-review {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.rd-mark {
+  font-weight: 900;
+  width: 16px;
+  text-align: center;
+}
+
+.v-good .rd-mark {
+  color: var(--win);
+}
+
+.v-bad .rd-mark {
+  color: var(--lose);
+}
+
+.v-neutral .rd-mark {
+  color: var(--tie);
+}
+
+.rd-note {
+  color: var(--muted);
+}
+
+.rd-foot {
+  font-size: 12px;
+  margin-top: 16px !important;
+}
+
+@media (max-width: 700px) {
+  .review {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+
+  .review-list {
+    border-right: 0;
+    max-height: 160px;
+  }
+}
