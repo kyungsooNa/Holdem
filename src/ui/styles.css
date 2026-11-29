@@ -1560,3 +1560,119 @@ button {
     display: none;
   }
 }
+
+/* ───────────── 토너먼트 ───────────── */
+
+.bb-level {
+  color: var(--gold);
+  margin-right: 1.2cqw;
+}
+
+.bb-ante {
+  color: #e0a89a;
+  font-weight: 400;
+}
+
+.tour-info {
+  position: absolute;
+  left: 50%;
+  top: 5.2%;
+  transform: translateX(-50%);
+  font-size: 1.3cqw;
+  color: var(--muted);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.tour-info b {
+  color: var(--text);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  transform: translateX(-50%);
+  background: rgba(10, 6, 5, 0.9);
+  border: 1px solid var(--gold-2);
+  color: var(--gold);
+  padding: 0.6cqw 2cqw;
+  border-radius: 2cqw;
+  font-size: 1.6cqw;
+  font-weight: 700;
+  z-index: 15;
+  white-space: nowrap;
+  animation: toast 2.6s ease both;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -1cqw);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.start-modes {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.start-modes .primary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 160px;
+}
+
+.start-modes small {
+  font-weight: 500;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.primary.alt {
+  background: linear-gradient(180deg, #4a3f3a, #2c2522);
+  color: var(--text);
+  border: 1px solid var(--gold-2);
+}
+
+.standings {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  text-align: left;
+  min-width: 260px;
+}
+
+.standings li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.standings li.me {
+  background: rgba(230, 192, 110, 0.12);
+}
+
+.st-place {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.st-stack {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

@@ -189,6 +189,14 @@ export class HoldemGame {
     };
   }
 
+  /** 블라인드/앤티 변경 (다음 핸드부터 적용). 토너먼트 레벨업에 사용 */
+  setBlinds(smallBlind: number, bigBlind: number, ante = 0) {
+    if (this.handInProgress) throw new Error('핸드 진행 중에는 블라인드를 바꿀 수 없음');
+    this.config.smallBlind = smallBlind;
+    this.config.bigBlind = bigBlind;
+    this.config.ante = ante;
+  }
+
   // ───────────────────────── 핸드 시작 ─────────────────────────
 
   /** 칩이 있는 플레이어가 2명 이상이면 새 핸드를 시작하고 true */

@@ -4,6 +4,7 @@ import { describeHand, evaluate } from '../engine/evaluator';
 import { handClass } from '../engine/cards';
 import { Action, HoldemGame } from '../engine/game';
 import { gradeLabel, pocketStars, topPercent } from '../engine/pocketGrade';
+import { Tournament } from '../engine/tournament';
 import { ActionPanel, Reservation } from './ActionPanel';
 import { AnalysisPanel } from './AnalysisPanel';
 import { CardView } from './CardView';
@@ -16,8 +17,8 @@ import { ReviewModal } from './ReviewModal';
 import type { HandRecord } from '../analysis/review';
 import { isMuted, setMuted, sfx, unlockAudio } from './sound';
 
-const SMALL_BLIND = 10_000_000;
-const BIG_BLIND = 20_000_000;
+const CASH_SB = 10_000_000;
+const CASH_BB = 20_000_000;
 const START_STACK = 1_000_000_000;
 const HERO = 0;
 
@@ -68,12 +69,14 @@ function createGame(count: number) {
       { name: '나', stack: START_STACK, isHuman: true },
       ...BOTS.slice(0, count - 1).map((b) => ({ name: b.name, stack: START_STACK })),
     ],
-    { smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND },
+    { smallBlind: CASH_SB, bigBlind: CASH_BB },
   );
 }
 
 const SPEEDS = { 느림: 1400, 보통: 800, 빠름: 350 } as const;
 type Speed = keyof typeof SPEEDS;
+type Mode = 'cash' | 'tournament';
+const MODE_KO: Record<Mode, string> = { cash: '캐시 게임', tournament: '토너먼트' };
 
 export function App() {
   const [count, setCount] = useState(6);
@@ -88,6 +91,16 @@ export function App() {
   const [flights, setFlights] = useState<Flight[]>([]);
   const [muted, setMutedState] = useState(isMuted());
   const [started, setStarted] = useState(false);
+  const [mode, setMode] = useState<Mode>('cash');
+  const [handsPerLevel, setHandsPerLevel] = useState(8);
+  const tourRef = useRef<Tournament | null>(null);
+  const tour = tourRef.current;
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const showToast = useCallback((text: string) => {
+    const id = Date.now() + Math.random();
+    setToast({ id, text });
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2600);
+  }, []);
 
   const hero = game.players[HERO];
   const heroActive = game.handInProgress && hero.inHand && !hero.folded;
@@ -98,7 +111,7 @@ export function App() {
     board: game.board,
     opponents: oppSeats,
     history: game.history,
-    bigBlind: BIG_BLIND,
+    bigBlind: game.config.bigBlind,
     useRanges,
     enabled: panelOpen,
   });
@@ -117,7 +130,7 @@ export function App() {
       // 스트리트가 넘어가며 streetBet 이 0 으로 초기화되므로 기록에서 이번 스트리트 베팅액을 복원
       for (const h of g.history) if (h.street === prevStreet) bets.set(h.seat, h.streetBetAfter);
       if (prevStreet === 'preflop') {
-        for (const sb of [g.sbSeat, g.bbSeat]) if (!bets.has(sb)) bets.set(sb, Math.min(g.players[sb].totalBet, sb === g.bbSeat ? BIG_BLIND : SMALL_BLIND));
+        for (const sb of [g.sbSeat, g.bbSeat]) if (!bets.has(sb)) bets.set(sb, Math.min(g.players[sb].totalBet, sb === g.bbSeat ? g.config.bigBlind : g.config.smallBlind));
       }
       for (const [s, amt] of bets)
         if (amt > 0) newFlights.push({ id: ++flightSeq, from: toward(lay[s], 0.42), to: POT_POS, amount: amt, delay: 0 });
@@ -151,13 +164,34 @@ export function App() {
       };
       setRecords((prev) => [rec, ...prev].slice(0, 50));
     }
+    // 토너먼트: 탈락 처리
+    const t = tourRef.current;
+    if (!g.handInProgress && t) {
+      const out = t.afterHand(g);
+      if (out.length) {
+        const names = out.map((e) => `${g.players[e.seat].name} ${e.place}위`).join(', ');
+        setTimeout(() => showToast(`탈락: ${names}`), 1200);
+      }
+    }
     rerender();
-  }, []);
+  }, [showToast]);
 
   const startNext = useCallback(() => {
     const g = gameRef.current;
-    // 봇이 파산하면 자동 리바이
-    for (const p of g.players) if (!p.isHuman && p.stack === 0) p.stack = START_STACK;
+    const t = tourRef.current;
+    if (t) {
+      if (t.finished || t.isEliminated(HERO)) {
+        rerender();
+        return;
+      }
+      if (t.beforeHand(g)) {
+        const b = t.blinds;
+        showToast(`레벨 ${t.level + 1} · 블라인드 ${formatChips(b.smallBlind)}/${formatChips(b.bigBlind)}${b.ante ? ` · 앤티 ${formatChips(b.ante)}` : ''}`);
+      }
+    } else {
+      // 캐시 게임: 봇이 파산하면 자동 리바이
+      for (const p of g.players) if (!p.isHuman && p.stack === 0) p.stack = START_STACK;
+    }
     if (g.players[HERO].stack === 0) {
       rerender();
       return;
@@ -165,14 +199,14 @@ export function App() {
     g.startHand();
     setReservation(null);
     rerender();
-  }, []);
+  }, [showToast]);
 
   // 게임 루프: 봇 액션, 예약 액션, 다음 핸드
   useEffect(() => {
     if (!started) return;
     const g = gameRef.current;
     if (!g.handInProgress) {
-      if (g.players[HERO].stack === 0) return;
+      if (g.players[HERO].stack === 0 || tourRef.current?.finished) return;
       const t = setTimeout(startNext, g.handNumber === 0 ? 300 : 3500);
       return () => clearTimeout(t);
     }
@@ -226,9 +260,15 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const restart = (n: number) => {
+  const restart = (n: number, m: Mode = mode, hpl = handsPerLevel) => {
     gameRef.current = createGame(n);
+    tourRef.current = m === 'tournament' ? new Tournament(hpl, n) : null;
+    setMode(m);
+    setHandsPerLevel(hpl);
     setRecords([]);
+    setFlights([]);
+    setToast(null);
+    unlockAudio();
     setCount(n);
     setReservation(null);
     setStarted(true);
@@ -245,7 +285,8 @@ export function App() {
           return { stars, label: gradeLabel(handClass(hero.hole[0], hero.hole[1])), top: topPercent(stars) };
         })()
       : null;
-  const heroBusted = !game.handInProgress && hero.stack === 0 && started;
+  const heroBusted = !game.handInProgress && hero.stack === 0 && started && !tour;
+  const tourOver = !!tour && !game.handInProgress && (tour.finished || tour.isEliminated(HERO));
 
   const analysisMsg = useMemo(() => {
     if (!started) return '게임을 시작하세요';
@@ -270,9 +311,22 @@ export function App() {
       <main className="stage-wrap">
         <div className="stage">
           <div className="blind-banner">
+            {tour && <span className="bb-level">Lv.{tour.level + 1}</span>}
             <span className="bb-label">블라인드</span>
-            {formatChips(SMALL_BLIND)}/{formatChips(BIG_BLIND)}
+            {formatChips(game.config.smallBlind)}/{formatChips(game.config.bigBlind)}
+            {game.config.ante > 0 && <span className="bb-ante"> ({formatChips(game.config.ante)})</span>}
           </div>
+          {tour && (
+            <div className="tour-info">
+              남은 인원 <b>{tour.remaining}</b>/{tour.totalPlayers} · 다음 레벨까지{' '}
+              <b>{Math.max(0, tour.handsToNextLevel)}</b>핸드
+            </div>
+          )}
+          {toast && (
+            <div key={toast.id} className="toast">
+              {toast.text}
+            </div>
+          )}
           <div className="table-rim">
             <div className="table-felt">
               <div className="felt-logo">HOLDEM</div>
@@ -293,7 +347,15 @@ export function App() {
           </div>
 
           {game.players.map((p, i) => (
-            <Seat key={p.id} game={game} player={p} pos={layout[i]} isHero={i === HERO} revealed={revealedAll} />
+            <Seat
+              key={p.id}
+              game={game}
+              player={p}
+              pos={layout[i]}
+              isHero={i === HERO}
+              revealed={revealedAll}
+              eliminatedPlace={tour?.eliminations.find((e) => e.seat === p.id)?.place}
+            />
           ))}
           {game.handInProgress &&
             game.players.map((p, i) => (
@@ -346,15 +408,47 @@ export function App() {
               <div className="overlay-box">
                 <h2>홀덤</h2>
                 <p>봇 {count - 1}명과 노리밋 텍사스 홀덤 · 시작 칩 {formatChips(START_STACK)}</p>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    unlockAudio();
-                    setStarted(true);
-                  }}
-                >
-                  게임 시작
-                </button>
+                <div className="start-modes">
+                  <button className="primary" onClick={() => restart(count, 'cash')}>
+                    캐시 게임
+                    <small>블라인드 고정 · 리바이 가능</small>
+                  </button>
+                  <button className="primary alt" onClick={() => restart(count, 'tournament')}>
+                    토너먼트
+                    <small>{handsPerLevel}핸드마다 블라인드 상승 · 마지막 1명까지</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {tourOver && tour && (
+            <div className="overlay">
+              <div className="overlay-box tour-result">
+                <h2>
+                  {tour.isEliminated(HERO)
+                    ? `${tour.eliminations.find((e) => e.seat === HERO)!.place}위로 탈락`
+                    : '🏆 우승!'}
+                </h2>
+                <p className="muted">
+                  {game.handNumber}핸드 · 레벨 {tour.level + 1}
+                </p>
+                <ol className="standings">
+                  {tour.standings(game).map((st) => (
+                    <li key={st.seat} className={st.seat === HERO ? 'me' : ''}>
+                      <span className="st-place">{st.place}위</span>
+                      <span>{game.players[st.seat].name}</span>
+                      <span className="st-stack">{st.out ? '탈락' : formatChips(st.stack)}</span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="start-modes">
+                  <button className="primary" onClick={() => restart(count, 'tournament')}>
+                    새 토너먼트
+                  </button>
+                  <button className="primary alt" onClick={() => setModal('review')}>
+                    복기 보기
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -392,7 +486,9 @@ export function App() {
           </button>
           <button onClick={() => setPanelOpen((v) => !v)}>📊 분석 {panelOpen ? '끄기' : '켜기'} (A)</button>
           <span className="spacer" />
-          <span className="hand-no">#{game.handNumber}</span>
+          <span className="hand-no">
+            {MODE_KO[mode]} · #{game.handNumber}
+          </span>
           <button onClick={() => restart(count)}>↻ 새 게임</button>
         </nav>
       </main>
@@ -414,6 +510,30 @@ export function App() {
               <>
                 <h2>옵션</h2>
                 <label>
+                  모드
+                  <select value={mode} onChange={(e) => restart(count, e.target.value as Mode)}>
+                    <option value="cash">캐시 게임</option>
+                    <option value="tournament">토너먼트</option>
+                  </select>
+                </label>
+                <label>
+                  토너먼트 레벨 간격
+                  <select
+                    value={handsPerLevel}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (mode === 'tournament') restart(count, mode, v);
+                      else setHandsPerLevel(v);
+                    }}
+                  >
+                    {[5, 8, 12, 20].map((n) => (
+                      <option key={n} value={n}>
+                        {n}핸드마다
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
                   인원 (나 포함)
                   <select value={count} onChange={(e) => restart(Number(e.target.value))}>
                     {[2, 3, 4, 5, 6, 7].map((n) => (
@@ -431,7 +551,7 @@ export function App() {
                     ))}
                   </select>
                 </label>
-                <p className="muted">인원을 바꾸면 새 게임이 시작됩니다.</p>
+                <p className="muted">인원이나 모드를 바꾸면 새 게임이 시작됩니다.</p>
               </>
             ) : (
               <>

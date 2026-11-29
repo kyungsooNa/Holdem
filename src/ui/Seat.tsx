@@ -15,9 +15,11 @@ interface Props {
   pos: Pos;
   isHero: boolean;
   revealed: boolean;
+  /** 토너먼트에서 탈락한 순위 */
+  eliminatedPlace?: number;
 }
 
-export function Seat({ game, player: p, pos, isHero, revealed }: Props) {
+export function Seat({ game, player: p, pos, isHero, revealed, eliminatedPlace }: Props) {
   const res = game.result;
   const net = res?.net[p.id];
   const isWinner = !!res && res.pots.some((pot) => pot.winners.includes(p.id));
@@ -62,7 +64,9 @@ export function Seat({ game, player: p, pos, isHero, revealed }: Props) {
         </span>
       )}
       <div className="seat-name">{p.name}</div>
-      <div className="seat-stack">{p.allIn && game.handInProgress ? '올인' : formatChips(p.stack)}</div>
+      <div className="seat-stack">
+        {eliminatedPlace ? `탈락 · ${eliminatedPlace}위` : p.allIn && game.handInProgress ? '올인' : formatChips(p.stack)}
+      </div>
       {handDesc && !p.folded && <div className="seat-hand">{handDesc}</div>}
     </div>
   );
