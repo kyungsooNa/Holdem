@@ -28,6 +28,28 @@ export type Action =
   /** 베팅/레이즈: 이번 스트리트 총 베팅액을 `to` 로 만든다. 스택보다 크면 올인으로 처리 */
   | { type: 'raise'; to: number; label?: string };
 
+export type ActionKind = 'fold' | 'check' | 'call' | 'bet' | 'raise';
+
+/** 핸드 중 한 번의 액션 기록 (범위 추정, 복기에 사용) */
+export interface ActionRecord {
+  seat: number;
+  street: Exclude<Street, 'showdown'>;
+  kind: ActionKind;
+  /** 화면 표시용 라벨 (따당, 하프, 올인 ...) */
+  label: string;
+  /** 액션 직전 콜해야 했던 금액 */
+  toCall: number;
+  /** 액션 직전 테이블 총액 */
+  potBefore: number;
+  /** 이번 액션으로 낸 금액 */
+  paid: number;
+  /** 액션 후 이번 스트리트 총 베팅액 */
+  streetBetAfter: number;
+  /** 이번 스트리트에서 이 액션 전에 나온 벳/레이즈 횟수 */
+  raisesBefore: number;
+  allIn: boolean;
+}
+
 export interface LegalActions {
   canCheck: boolean;
   canCall: boolean;
@@ -87,6 +109,10 @@ export class HoldemGame {
   handNumber = 0;
   result: HandResult | null = null;
   log: string[] = [];
+  history: ActionRecord[] = [];
+  /** 핸드 시작 시점의 스택 (블라인드 전) */
+  startStacks: number[] = [];
+  private raisesThisStreet = 0;
 
   private deck: Card[] = [];
   private rng: () => number;
@@ -174,6 +200,9 @@ export class HoldemGame {
     this.result = null;
     this.board = [];
     this.log = [];
+    this.history = [];
+    this.raisesThisStreet = 0;
+    this.startStacks = this.players.map((p) => p.stack);
     for (const p of this.players) {
       p.hole = [];
       p.inHand = p.stack > 0;
@@ -235,6 +264,8 @@ export class HoldemGame {
     const seat = this.toAct;
     const p = this.players[seat];
     const legal = this.legalActions(seat);
+    const before = { toCall: Math.max(0, this.currentBet - p.streetBet), pot: this.totalPot, stack: p.stack };
+    let kind: ActionKind = action.type === 'raise' ? (this.currentBet === 0 ? 'bet' : 'raise') : action.type;
 
     switch (action.type) {
       case 'fold':
@@ -267,6 +298,19 @@ export class HoldemGame {
         break;
       }
     }
+    this.history.push({
+      seat,
+      street: this.street as ActionRecord['street'],
+      kind,
+      label: p.lastAction ?? '',
+      toCall: before.toCall,
+      potBefore: before.pot,
+      paid: before.stack - p.stack,
+      streetBetAfter: p.streetBet,
+      raisesBefore: this.raisesThisStreet,
+      allIn: p.allIn,
+    });
+    if (kind === 'bet' || kind === 'raise') this.raisesThisStreet++;
     this.acted.add(seat);
     this.actedSinceFullRaise.add(seat);
     this.log.push(`${p.name}: ${p.lastAction}${p.lastAction === '다이' || p.lastAction === '체크' ? '' : ` (${p.streetBet})`}`);
@@ -295,6 +339,7 @@ export class HoldemGame {
   private advanceStreet() {
     for (const p of this.players) p.streetBet = 0;
     this.currentBet = 0;
+    this.raisesThisStreet = 0;
     this.lastRaiseSize = this.config.bigBlind;
     this.acted.clear();
     this.actedSinceFullRaise.clear();

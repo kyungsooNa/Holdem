@@ -75,8 +75,17 @@ export function App() {
 
   const hero = game.players[HERO];
   const heroActive = game.handInProgress && hero.inHand && !hero.folded;
-  const opponents = game.live.length - (heroActive ? 1 : 0);
-  const { result, loading } = useAnalysis(heroActive ? hero.hole : null, game.board, opponents, panelOpen);
+  const [useRanges, setUseRanges] = useState(true);
+  const oppSeats = game.live.filter((p) => p.id !== HERO).map((p) => p.id);
+  const { result, loading, ranges } = useAnalysis({
+    hero: heroActive ? hero.hole : null,
+    board: game.board,
+    opponents: oppSeats,
+    history: game.history,
+    bigBlind: BIG_BLIND,
+    useRanges,
+    enabled: panelOpen,
+  });
 
   const act = useCallback((a: Action) => {
     if (!gameRef.current.handInProgress) return;
@@ -168,6 +177,9 @@ export function App() {
         message={analysisMsg}
         pocket={pocket}
         onShowGrades={() => setModal('grades')}
+        useRanges={useRanges}
+        onToggleRanges={() => setUseRanges((v) => !v)}
+        ranges={ranges?.map((r) => ({ ...r, name: game.players[r.seat].name })) ?? null}
       />
       <main className="stage-wrap">
         <div className="stage">

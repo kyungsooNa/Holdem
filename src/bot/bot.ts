@@ -1,4 +1,5 @@
 import { quickEquity } from '../analysis/equity';
+import { estimateRanges } from '../analysis/range';
 import { Action, HoldemGame } from '../engine/game';
 
 /**
@@ -16,8 +17,11 @@ export function decideBotAction(game: HoldemGame, style: BotStyle = DEFAULT_STYL
   const seat = game.toAct;
   const me = game.players[seat];
   const legal = game.legalActions(seat);
-  const opponents = game.live.length - 1;
-  const equity = quickEquity(me.hole, game.board, opponents, 400);
+  const oppSeats = game.live.filter((p) => p.id !== seat).map((p) => p.id);
+  const opponents = oppSeats.length;
+  // 상대 액션으로 범위를 좁혀서 승률 계산 (봇도 같은 정보만 사용: 자기 카드 + 보드 + 액션 기록)
+  const ranges = estimateRanges(game.history, game.board, oppSeats, game.config.bigBlind, me.hole).map((r) => r.weights);
+  const equity = quickEquity(me.hole, game.board, opponents, 400, ranges);
   const toCall = legal.callAmount;
   const potAfterCall = game.totalPot + toCall;
   const potOdds = toCall > 0 ? toCall / potAfterCall : 0;

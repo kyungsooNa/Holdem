@@ -1145,3 +1145,104 @@ button {
 .modal:has(.grade-table) {
   max-width: min(94vw, 620px);
 }
+
+/* ───────────── 상대 범위 ───────────── */
+
+.ap-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ap-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ap-switch-ui {
+  grid-row: span 2;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  position: relative;
+  transition: background 0.15s;
+}
+
+.ap-switch-ui::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+
+.ap-switch input:checked + .ap-switch-ui {
+  background: var(--gold-2);
+}
+
+.ap-switch input:checked + .ap-switch-ui::after {
+  transform: translateX(14px);
+  background: #fff;
+}
+
+.ap-switch input:focus-visible + .ap-switch-ui {
+  outline: 2px solid var(--gold);
+}
+
+.ap-ranges {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ap-ranges li {
+  display: grid;
+  grid-template-columns: 76px 1fr 36px;
+  gap: 2px 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.ap-range-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-range-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.ap-range-bar span {
+  display: block;
+  height: 100%;
+  background: #7a9fd6;
+}
+
+.ap-range-w {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-range-acts {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+}

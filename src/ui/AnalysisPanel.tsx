@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AnalysisResult, CategoryStat } from '../analysis/equity';
+import type { RangeSummary } from '../analysis/range';
 import { CardChip } from './CardView';
 import { pct } from './format';
 import { Stars } from './Stars';
@@ -12,6 +13,9 @@ interface Props {
   message?: string;
   pocket: { stars: number; label: string; top: number } | null;
   onShowGrades: () => void;
+  useRanges: boolean;
+  onToggleRanges: () => void;
+  ranges: (RangeSummary & { name: string })[] | null;
 }
 
 function CategoryList({ groups, empty }: { groups: CategoryStat[]; empty: string }) {
@@ -44,7 +48,18 @@ function CategoryList({ groups, empty }: { groups: CategoryStat[]; empty: string
   );
 }
 
-export function AnalysisPanel({ result, loading, open, onToggle, message, pocket, onShowGrades }: Props) {
+export function AnalysisPanel({
+  result,
+  loading,
+  open,
+  onToggle,
+  message,
+  pocket,
+  onShowGrades,
+  useRanges,
+  onToggleRanges,
+  ranges,
+}: Props) {
   return (
     <aside className={`analysis ${open ? 'open' : 'closed'}`}>
       <div className="ap-header">
@@ -65,6 +80,7 @@ export function AnalysisPanel({ result, loading, open, onToggle, message, pocket
                   {result.heroHand}
                   <span className="ap-sub">
                     vs 상대 {result.opponents}명 · {result.exact ? '정확 계산' : `시뮬레이션 ${result.samples.toLocaleString()}회`}
+                    {result.rangeAware ? ' · 액션 반영' : ''}
                   </span>
                 </div>
                 <div className="ap-wtl">
@@ -77,6 +93,29 @@ export function AnalysisPanel({ result, loading, open, onToggle, message, pocket
                   <span className="t">무 {pct(result.tie)}</span>
                   <span className="l">패 {pct(result.lose)}</span>
                 </div>
+              </section>
+
+              <section>
+                <label className="ap-switch">
+                  <input type="checkbox" checked={useRanges} onChange={onToggleRanges} />
+                  <span className="ap-switch-ui" />
+                  상대 액션 반영
+                  <span className="ap-sub">{useRanges ? '베팅한 상대는 강한 패 쪽에 가중치' : '모든 패를 같은 확률로 가정'}</span>
+                </label>
+                {useRanges && ranges && ranges.length > 0 && (
+                  <ul className="ap-ranges">
+                    {ranges.map((r) => (
+                      <li key={r.seat}>
+                        <span className="ap-range-name">{r.name}</span>
+                        <span className="ap-range-bar">
+                          <span style={{ width: `${r.width * 100}%` }} />
+                        </span>
+                        <span className="ap-range-w">{pct(r.width, 0)}</span>
+                        {r.actions.length > 0 && <span className="ap-range-acts">{r.actions.join(' → ')}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
 
               {pocket && (
@@ -154,7 +193,11 @@ export function AnalysisPanel({ result, loading, open, onToggle, message, pocket
                   </div>
                 </section>
               )}
-              <p className="ap-note">상대가 아무 패나 같은 확률로 들고 있다고 가정한 값입니다.</p>
+              <p className="ap-note">
+                {result.rangeAware
+                  ? '상대 범위 막대: 상대가 지금까지의 액션으로 들고 있을 법한 패의 폭(100% = 아무 패나). 추정치이므로 블러프 가능성도 일부 남겨 둡니다.'
+                  : '상대가 아무 패나 같은 확률로 들고 있다고 가정한 값입니다.'}
+              </p>
             </>
           )}
         </div>
