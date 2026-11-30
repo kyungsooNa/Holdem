@@ -14,6 +14,8 @@ export interface HandRecord {
   players: { id: number; name: string; hole: Card[]; inHand: boolean; startStack: number }[];
   history: ActionRecord[];
   result: HandResult;
+  /** 모든 플레이어의 카드를 아는지 (로컬 게임). 온라인은 쇼다운 공개 카드만 */
+  allCardsKnown?: boolean;
 }
 
 export type Verdict = 'good' | 'bad' | 'neutral';
@@ -30,8 +32,8 @@ export interface DecisionReview {
   potOdds: number;
   /** 그 시점 정보(내 패 + 상대 액션)로 추정한 승률 */
   estimated: number;
-  /** 상대 실제 패를 알았을 때의 승률 (결과론) */
-  actual: number;
+  /** 상대 실제 패를 알았을 때의 승률 (결과론). 상대 카드를 모르면 null */
+  actual: number | null;
   verdict: Verdict;
   note: string;
 }
@@ -122,7 +124,8 @@ export function reviewHand(rec: HandRecord, samples = 3000): DecisionReview[] {
         hero.hole,
       ).map((r) => r.weights);
       const estimated = quickEquity(hero.hole, board, opps.length, samples, ranges);
-      const actual = equityVsKnown(hero.hole, opps.map((o) => o.hole), board, samples);
+      const known = opps.every((o) => o.hole.length === 2);
+      const actual = known ? equityVsKnown(hero.hole, opps.map((o) => o.hole), board, samples) : null;
       const potOdds = a.toCall > 0 ? a.toCall / (a.potBefore + a.toCall) : 0;
       out.push({
         index,

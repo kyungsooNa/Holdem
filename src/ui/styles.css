@@ -1676,3 +1676,262 @@ button {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* ───────────── 시작 화면 / 온라인 ───────────── */
+
+.center-screen {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.start-box {
+  width: min(100%, 440px);
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.title {
+  margin: 0;
+  font-size: 40px;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  text-indent: 0.3em;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.tabs button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.tabs button.on {
+  background: var(--bg-2);
+  color: var(--gold);
+}
+
+.online-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.online-form label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.online-form input:not([type='checkbox']),
+.online-form select,
+.chat input {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  min-width: 0;
+}
+
+.online-form input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+}
+
+.online-form fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.online-form legend {
+  color: var(--gold);
+  font-weight: 700;
+  padding: 0 4px;
+}
+
+.online-form .row {
+  display: flex;
+  gap: 8px;
+}
+
+.online-form .row .primary {
+  margin-top: 0;
+}
+
+.code-input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  font-weight: 800 !important;
+  font-size: 18px !important;
+  text-align: center;
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.room-lobby {
+  min-width: min(92vw, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.room-lobby p {
+  margin: 0;
+}
+
+.room-code {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.25em;
+  text-indent: 0.25em;
+  color: var(--gold);
+  user-select: all;
+}
+
+.room-seats {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  text-align: left;
+}
+
+.room-seats li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.room-seats li span:first-child {
+  flex: 1;
+}
+
+.room-seats li.empty {
+  color: var(--muted);
+}
+
+button.mini {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.seat.empty .avatar-empty {
+  background: rgba(0, 0, 0, 0.35) !important;
+  border-style: dashed;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.seat.empty .seat-name {
+  color: var(--muted);
+}
+
+.seat.offline .avatar {
+  filter: grayscale(0.8);
+}
+
+.bot-tag,
+.offline-tag {
+  font-size: 0.9cqw;
+  border-radius: 0.4cqw;
+  padding: 0 0.4cqw;
+  margin: 0 0.4cqw;
+  vertical-align: middle;
+}
+
+.bot-tag {
+  background: #3a4a5a;
+  color: #bcd;
+}
+
+.offline-tag {
+  background: #5a2a2a;
+  color: #fcc;
+}
+
+.chat {
+  position: fixed;
+  left: 312px;
+  bottom: 52px;
+  width: min(320px, 60vw);
+  z-index: 12;
+  font-size: 13px;
+}
+
+.chat form {
+  display: flex;
+  gap: 6px;
+}
+
+.chat input {
+  flex: 1;
+  padding: 4px 8px;
+}
+
+.chat-lines,
+.chat-peek {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  background: rgba(15, 10, 9, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.chat-peek {
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-lines b,
+.chat-peek b {
+  color: var(--gold);
+  margin-right: 4px;
+}
+
+@media (max-width: 900px) {
+  .chat {
+    left: 8px;
+    bottom: 8px;
+  }
+}

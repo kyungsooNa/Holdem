@@ -1,4 +1,4 @@
-import type { HoldemGame, PlayerState } from '../engine/game';
+import type { PlayerView, TableView } from '../engine/view';
 import { CardView } from './CardView';
 import { formatChips } from './format';
 
@@ -10,34 +10,42 @@ export interface Pos {
 const AVATAR_COLORS = ['#3d6ea8', '#a8573d', '#4f8a4a', '#8a4a86', '#a8913d', '#3d9aa8', '#a83d5e', '#6a6a6a'];
 
 interface Props {
-  game: HoldemGame;
-  player: PlayerState;
+  game: TableView;
+  player: PlayerView;
   pos: Pos;
   isHero: boolean;
-  revealed: boolean;
   /** 토너먼트에서 탈락한 순위 */
   eliminatedPlace?: number;
 }
 
-export function Seat({ game, player: p, pos, isHero, revealed, eliminatedPlace }: Props) {
+export function Seat({ game, player: p, pos, isHero, eliminatedPlace }: Props) {
+  if (p.empty) {
+    return (
+      <div className="seat empty" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}>
+        <div className="avatar avatar-empty">+</div>
+        <div className="seat-name">빈 자리</div>
+      </div>
+    );
+  }
+  const revealed = p.hole.length > 0;
   const res = game.result;
   const net = res?.net[p.id];
   const isWinner = !!res && res.pots.some((pot) => pot.winners.includes(p.id));
   const acting = game.toAct === p.id;
   const isButton = game.button === p.id;
   const badge = p.inHand && game.handInProgress ? (game.sbSeat === p.id ? 'SB' : game.bbSeat === p.id ? 'BB' : null) : null;
-  const showCards = p.inHand && !(isHero && game.handInProgress && !p.folded);
+  const showCards = p.inHand && p.holeCount > 0 && !(isHero && game.handInProgress && !p.folded);
   const bubble = p.lastAction && !res ? p.lastAction : null;
   const handDesc = res?.handDesc[p.id];
 
   return (
     <div
-      className={`seat ${acting ? 'acting' : ''} ${p.folded ? 'folded' : ''} ${!p.inHand ? 'out' : ''} ${isHero ? 'hero' : ''}`}
+      className={`seat ${acting ? 'acting' : ''} ${p.folded ? 'folded' : ''} ${!p.inHand ? 'out' : ''} ${isHero ? 'hero' : ''} ${p.connected === false ? 'offline' : ''}`}
       style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
     >
-      {showCards && !p.folded && p.hole.length > 0 && !isHero && (
+      {showCards && !p.folded && !isHero && (
         <div className="seat-cards">
-          {p.hole.map((c, i) => (
+          {Array.from({ length: p.holeCount }, (_, i) => p.hole[i]).map((c, i) => (
             <CardView
               key={`${game.handNumber}-${i}-${revealed}`}
               card={c}
@@ -63,7 +71,11 @@ export function Seat({ game, player: p, pos, isHero, revealed, eliminatedPlace }
           {formatChips(net)}
         </span>
       )}
-      <div className="seat-name">{p.name}</div>
+      <div className="seat-name">
+        {p.isBot && <span className="bot-tag">BOT</span>}
+        {p.name}
+        {p.connected === false && <span className="offline-tag">끊김</span>}
+      </div>
       <div className="seat-stack">
         {eliminatedPlace ? `탈락 · ${eliminatedPlace}위` : p.allIn && game.handInProgress ? '올인' : formatChips(p.stack)}
       </div>

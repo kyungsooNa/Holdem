@@ -49,7 +49,7 @@ export function ReviewModal({ records }: { records: HandRecord[] }) {
         <div className="rd-summary">
           내 결정 {reviews.length}번 · <span className="v-good">좋음 {good}</span> ·{' '}
           <span className="v-bad">아쉬움 {bad}</span>
-          <span className="muted"> · 모든 카드 공개</span>
+          <span className="muted"> · {rec.allCardsKnown ? '모든 카드 공개' : '쇼다운에서 공개된 카드만'}</span>
         </div>
 
         <table className="rd-players">
@@ -65,9 +65,7 @@ export function ReviewModal({ records }: { records: HandRecord[] }) {
                       {pl.id === rec.button && <span className="rd-d">D</span>}
                     </td>
                     <td>
-                      {pl.hole.map((c) => (
-                        <CardChip key={c} card={c} />
-                      ))}
+                      {pl.hole.length ? pl.hole.map((c) => <CardChip key={c} card={c} />) : <span className="muted">?</span>}
                     </td>
                     <td className="muted">{rec.result.handDesc[pl.id] ?? ''}</td>
                     <td className={`num ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}`}>
@@ -111,7 +109,11 @@ export function ReviewModal({ records }: { records: HandRecord[] }) {
                             <div className="rd-nums">
                               그때 추정 승률 <b>{pct(rv.estimated, 0)}</b>
                               {rv.toCall > 0 && <> · 필요 승률 {pct(rv.potOdds, 0)}</>}
-                              {' · '}실제 상대 패 기준 <b>{pct(rv.actual, 0)}</b>
+                              {rv.actual !== null && (
+                                <>
+                                  {' · '}실제 상대 패 기준 <b>{pct(rv.actual, 0)}</b>
+                                </>
+                              )}
                             </div>
                             <div className="rd-note">{rv.note}</div>
                           </div>

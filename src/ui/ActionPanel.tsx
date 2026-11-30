@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { Action, HoldemGame } from '../engine/game';
+import type { Action } from '../engine/game';
+import type { TableView } from '../engine/view';
 import { formatChips } from './format';
 
 export type Reservation = 'check' | 'call' | 'fold' | null;
 
 interface Props {
-  game: HoldemGame;
+  game: TableView;
   heroSeat: number;
   onAction: (a: Action) => void;
   reservation: Reservation;
@@ -24,8 +25,9 @@ export function ActionPanel({ game, heroSeat, onAction, reservation, onReserve }
   const hero = game.players[heroSeat];
   const myTurn = game.handInProgress && game.toAct === heroSeat;
   const active = game.handInProgress && hero.inHand && !hero.folded && !hero.allIn;
-  const legal = active ? game.legalActions(heroSeat) : null;
-  const presets = myTurn ? game.koreanPresets(heroSeat) : null;
+  const legal = myTurn ? game.legal : null;
+  const presets = myTurn ? game.presets : null;
+  const toCall = active ? Math.min(hero.stack, Math.max(0, game.currentBet - hero.streetBet)) : 0;
   const [slider, setSlider] = useState(0);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function ActionPanel({ game, heroSeat, onAction, reservation, onReserve }
     { key: 'half', label: '하프', shortcut: '1', action: raise(presets?.half, '하프') },
     {
       key: 'call',
-      label: legal?.canCall ? `콜 ${formatChips(legal.callAmount)}` : '콜',
+      label: toCall > 0 ? `콜 ${formatChips(toCall)}` : '콜',
       shortcut: '2',
       action: myTurn && legal?.canCall ? { type: 'call' } : null,
       reserve: 'call',
